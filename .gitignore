@@ -1,0 +1,6 @@
+model/
+work/
+*.pt
+kaggle.json
+access_token
+__pycache__/
