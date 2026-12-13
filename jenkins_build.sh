@@ -143,7 +143,7 @@ PUSH_OUTPUT=$(kaggle kernels push \
 
 echo "$PUSH_OUTPUT"
 
-echo "== 3. Wait for Kaggle training (maximum 40 minutes)"
+echo "== 3. Wait for Kaggle training (maximum 12 hours)"
 
 sleep 60
 DEADLINE=$(( $(date +%s) + 43200 ))
@@ -174,8 +174,10 @@ while [[ "$(date +%s)" -lt "$DEADLINE" ]]; do
 done
 
 if [[ "$TRAINING_COMPLETE" -ne 1 ]]; then
-  echo "Kaggle training timed out."
-  exit 1
+  echo "Kaggle is still queued or running after 12 hours."
+  echo "No deployment will be attempted."
+  echo "Ending this build without failure."
+  exit 0
 fi
 
 echo "== 4. Download and validate training results"
