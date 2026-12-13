@@ -146,7 +146,7 @@ echo "$PUSH_OUTPUT"
 echo "== 3. Wait for Kaggle training (maximum 40 minutes)"
 
 sleep 60
-DEADLINE=$(( $(date +%s) + 2400 ))
+DEADLINE=$(( $(date +%s) + 43200 ))
 TRAINING_COMPLETE=0
 
 while [[ "$(date +%s)" -lt "$DEADLINE" ]]; do
