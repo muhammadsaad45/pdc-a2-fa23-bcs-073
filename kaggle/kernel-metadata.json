@@ -10,8 +10,8 @@
   "machine_shape": "NvidiaTeslaT4",
   "dataset_sources": [
     "dansbecker/food-101",
-    "YOUR_KAGGLE_USERNAME/fa23-bcs-073-batch",
-    "YOUR_KAGGLE_USERNAME/fa23-bcs-073-checkpoint"
+    "msezu1/fa23-bcs-073-batch",
+    "msezu1/fa23-bcs-073-checkpoint"
   ],
   "competition_sources": [],
   "kernel_sources": []
