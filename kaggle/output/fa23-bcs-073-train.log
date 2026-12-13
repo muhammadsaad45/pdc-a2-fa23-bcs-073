@@ -1,0 +1,55 @@
+[{"stream_name":"stdout","time":25.737755728,"data":"GPU count: 2\n"}
+,{"stream_name":"stdout","time":25.737800567,"data":"GPU 0: Tesla T4 (UUID: GPU-48a0ff2c-0f45-e102-82b1-c2bde1eb1dd0)\n"}
+,{"stream_name":"stdout","time":25.737805058,"data":"GPU 1: Tesla T4 (UUID: GPU-1467ca58-07ae-6691-206c-b604be3ac5bc)\n"}
+,{"stream_name":"stdout","time":26.816546952,"data":"train=70700 test=20200\n"}
+,{"stream_name":"stdout","time":26.816593004,"data":"FIRST RUN: ImageNet weights, full train.txt\n"}
+,{"stream_name":"stdout","time":26.819637965,"data":"Downloading: \"https://download.pytorch.org/models/resnet50-11ad3fa6.pth\" to /root/.cache/torch/hub/checkpoints/resnet50-11ad3fa6.pth\n"}
+,{"stream_name":"stderr","time":246.553186153,"data":"/usr/local/lib/python3.13/dist-packages/torch/distributed/c10d_logger.py:83: UserWarning: barrier(): using the device under current context. You can specify `device_id` in `init_process_group` to mute this warning.\n"}
+,{"stream_name":"stderr","time":246.553238454,"data":"  return func(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":528.818418787,"data":"[1 GPU] epoch 1/1 loss 2.220 time 282s\n"}
+,{"stream_name":"stderr","time":530.973607268,"data":"/usr/local/lib/python3.13/dist-packages/torch/distributed/c10d_logger.py:83: UserWarning: barrier(): using the device under current context. You can specify `device_id` in `init_process_group` to mute this warning.\n"}
+,{"stream_name":"stderr","time":530.973641866,"data":"  return func(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":779.188886052,"data":"[2 GPU] epoch 1/1 loss 2.279 time 248s\n"}
+,{"stream_name":"stdout","time":779.666227232,"data":"SPEEDUP {'epoch_1gpu_s': 282.2, 'epoch_2gpu_s': 248.2, 'speedup': 1.14}\n"}
+,{"stream_name":"stderr","time":780.794144005,"data":"/usr/local/lib/python3.13/dist-packages/torch/distributed/c10d_logger.py:83: UserWarning: barrier(): using the device under current context. You can specify `device_id` in `init_process_group` to mute this warning.\n"}
+,{"stream_name":"stderr","time":780.79422634,"data":"  return func(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":1029.771692136,"data":"[2 GPU] epoch 1/18 loss 3.548 time 249s\n"}
+,{"stream_name":"stdout","time":1269.279207761,"data":"[2 GPU] epoch 2/18 loss 1.774 time 240s\n"}
+,{"stream_name":"stdout","time":1507.69012646,"data":"[2 GPU] epoch 3/18 loss 1.568 time 238s\n"}
+,{"stream_name":"stdout","time":1747.561651867,"data":"[2 GPU] epoch 4/18 loss 1.472 time 240s\n"}
+,{"stream_name":"stdout","time":1986.96961024,"data":"[2 GPU] epoch 5/18 loss 1.364 time 239s\n"}
+,{"stream_name":"stdout","time":2220.162692064,"data":"[2 GPU] epoch 6/18 loss 1.291 time 233s\n"}
+,{"stream_name":"stdout","time":2454.436144065,"data":"[2 GPU] epoch 7/18 loss 1.223 time 234s\n"}
+,{"stream_name":"stdout","time":2687.015975676,"data":"[2 GPU] epoch 8/18 loss 1.159 time 233s\n"}
+,{"stream_name":"stdout","time":2924.202158182,"data":"[2 GPU] epoch 9/18 loss 1.091 time 237s\n"}
+,{"stream_name":"stdout","time":3167.949982351,"data":"[2 GPU] epoch 10/18 loss 1.037 time 244s\n"}
+,{"stream_name":"stdout","time":3404.244040789,"data":"[2 GPU] epoch 11/18 loss 0.986 time 236s\n"}
+,{"stream_name":"stdout","time":3642.949920309,"data":"[2 GPU] epoch 12/18 loss 0.938 time 239s\n"}
+,{"stream_name":"stdout","time":3883.09494098,"data":"[2 GPU] epoch 13/18 loss 0.900 time 240s\n"}
+,{"stream_name":"stdout","time":4123.464754027,"data":"[2 GPU] epoch 14/18 loss 0.875 time 240s\n"}
+,{"stream_name":"stdout","time":4357.432844642,"data":"[2 GPU] epoch 15/18 loss 0.856 time 234s\n"}
+,{"stream_name":"stdout","time":4598.494193017,"data":"[2 GPU] epoch 16/18 loss 0.844 time 241s\n"}
+,{"stream_name":"stdout","time":4833.36060398,"data":"[2 GPU] epoch 17/18 loss 0.837 time 235s\n"}
+,{"stream_name":"stdout","time":5063.937862473,"data":"[2 GPU] epoch 18/18 loss 0.836 time 231s\n"}
+,{"stream_name":"stdout","time":5240.805500925,"data":"{\n"}
+,{"stream_name":"stdout","time":5240.805546525,"data":"  \"accuracy\": 0.8446,\n"}
+,{"stream_name":"stdout","time":5240.80555358,"data":"  \"model_version\": \"build-0\",\n"}
+,{"stream_name":"stdout","time":5240.805559221,"data":"  \"trained_on_batch\": \"none\",\n"}
+,{"stream_name":"stdout","time":5240.805564784,"data":"  \"gpus\": 2,\n"}
+,{"stream_name":"stdout","time":5240.805568846,"data":"  \"train_minutes\": 74.4,\n"}
+,{"stream_name":"stdout","time":5240.805572869,"data":"  \"student_id\": \"FA23-BCS-073\",\n"}
+,{"stream_name":"stdout","time":5240.805577987,"data":"  \"run_id\": \"0\",\n"}
+,{"stream_name":"stdout","time":5240.805583396,"data":"  \"this_run_minutes\": 74.4,\n"}
+,{"stream_name":"stdout","time":5240.805589128,"data":"  \"speedup\": {\n"}
+,{"stream_name":"stdout","time":5240.805601504,"data":"    \"epoch_1gpu_s\": 282.2,\n"}
+,{"stream_name":"stdout","time":5240.805605501,"data":"    \"epoch_2gpu_s\": 248.2,\n"}
+,{"stream_name":"stdout","time":5240.805610099,"data":"    \"speedup\": 1.14\n"}
+,{"stream_name":"stdout","time":5240.805615164,"data":"  }\n"}
+,{"stream_name":"stdout","time":5240.805620553,"data":"}\n"}
+,{"stream_name":"stderr","time":5249.387985758,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":5249.388042107,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":5249.866164672,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":5249.866187927,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":5250.944895969,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":5252.457723035,"data":"[NbConvertApp] Writing 335787 bytes to __results__.html\n"}
+]

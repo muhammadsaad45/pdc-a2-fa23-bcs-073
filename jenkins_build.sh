@@ -12,8 +12,25 @@ CKPT_DS="$KUSER/$ID-checkpoint"
 IMAGE="$DH_USER/$ID-food101"
 APP_URL="http://localhost:8000"
 
-dataset_meta() {  # folder, dataset id, title
-  printf '{"title":"%s","id":"%s","licenses":[{"name":"CC0-1.0"}]}\n' "$3" "$2" > "$1/dataset-metadata.json"
+dataset_meta() {
+  local folder="$1"
+  local dataset_id="$2"
+  local title="$3"
+
+  case "$dataset_id" in
+    "$KUSER/$ID-checkpoint")
+      printf '{"id_no":14348583,"title":"%s","licenses":[{"name":"CC0-1.0"}]}\n' "$title" \
+        > "$folder/dataset-metadata.json"
+      ;;
+    "$KUSER/$ID-batch")
+      echo "Batch dataset metadata needs its own existing dataset ID."
+      return 1
+      ;;
+    *)
+      echo "Unknown dataset: $dataset_id"
+      return 1
+      ;;
+  esac
 }
 
 echo "== 0. Find the new batch"

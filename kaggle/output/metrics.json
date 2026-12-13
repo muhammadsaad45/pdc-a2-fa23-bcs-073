@@ -1,0 +1,15 @@
+{
+  "accuracy": 0.8446,
+  "model_version": "build-0",
+  "trained_on_batch": "none",
+  "gpus": 2,
+  "train_minutes": 74.4,
+  "student_id": "FA23-BCS-073",
+  "run_id": "0",
+  "this_run_minutes": 74.4,
+  "speedup": {
+    "epoch_1gpu_s": 282.2,
+    "epoch_2gpu_s": 248.2,
+    "speedup": 1.14
+  }
+}
