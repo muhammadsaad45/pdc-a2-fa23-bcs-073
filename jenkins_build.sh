@@ -15,15 +15,17 @@ APP_URL="http://localhost:8000"
 dataset_meta() {
   local folder="$1"
   local dataset_id="$2"
-  local title="$3"
   local numeric_id
+  local dataset_title
 
   case "$dataset_id" in
     "$KUSER/$ID-batch")
       numeric_id=14348564
+      dataset_title="fa23-bcs-073-batch"
       ;;
     "$KUSER/$ID-checkpoint")
       numeric_id=14348583
+      dataset_title="FA23 BCS 073 Food101 Checkpoint"
       ;;
     *)
       echo "Unknown dataset: $dataset_id"
@@ -34,7 +36,7 @@ dataset_meta() {
   cat > "$folder/dataset-metadata.json" <<EOF
 {
   "id_no": $numeric_id,
-  "title": "$title",
+  "title": "$dataset_title",
   "licenses": [{"name": "CC0-1.0"}]
 }
 EOF
