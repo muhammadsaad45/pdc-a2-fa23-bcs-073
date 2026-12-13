@@ -1,7 +1,7 @@
+
 #!/bin/bash
-# Paste into the Jenkins "Execute shell" box.
-# Needs credential variables: KAGGLE_API_TOKEN, DH_USER, DH_TOKEN
-set -euo pipefail
+set -Eeuo pipefail
+
 export PATH="/opt/kaggle/bin:$PATH"
 
 KUSER="msezu1"
@@ -12,61 +12,115 @@ CKPT_DS="$KUSER/$ID-checkpoint"
 IMAGE="$DH_USER/$ID-food101"
 APP_URL="http://localhost:8000"
 
+BACKUP=""
+DEPLOYMENT_COMMITTED=0
+
+rollback() {
+  local status=$?
+
+  if [[ -n "$BACKUP" && "$DEPLOYMENT_COMMITTED" -eq 0 ]]; then
+    echo "Deployment failed. Rolling back..."
+
+    docker rm -f food101 >/dev/null 2>&1 || true
+
+    if docker inspect "$BACKUP" >/dev/null 2>&1; then
+      docker rename "$BACKUP" food101 || true
+      docker start food101 || true
+      echo "Previous application restored."
+    fi
+  fi
+
+  exit "$status"
+}
+trap rollback EXIT
+
 dataset_meta() {
   local folder="$1"
   local dataset_id="$2"
-  local numeric_id
-  local dataset_title
 
   case "$dataset_id" in
-    "$KUSER/$ID-batch")
-      numeric_id=14348564
-      dataset_title="fa23-bcs-073-batch"
+    "$BATCH_DS")
+      cat > "$folder/dataset-metadata.json" <<EOF
+{
+  "id_no": 14348564,
+  "title": "fa23-bcs-073-batch",
+  "licenses": [{"name": "CC0-1.0"}]
+}
+EOF
       ;;
-    "$KUSER/$ID-checkpoint")
-      numeric_id=14348583
-      dataset_title="FA23 BCS 073 Food101 Checkpoint"
+    "$CKPT_DS")
+      cat > "$folder/dataset-metadata.json" <<EOF
+{
+  "id_no": 14348583,
+  "title": "FA23 BCS 073 Food101 Checkpoint",
+  "licenses": [{"name": "CC0-1.0"}]
+}
+EOF
       ;;
     *)
       echo "Unknown dataset: $dataset_id"
       return 1
       ;;
   esac
-
-  cat > "$folder/dataset-metadata.json" <<EOF
-{
-  "id_no": $numeric_id,
-  "title": "$dataset_title",
-  "licenses": [{"name": "CC0-1.0"}]
-}
-EOF
 }
 
-echo "== 0. Find the new batch"
-BATCH=$(git diff --name-only --diff-filter=AM HEAD~1 HEAD -- data/ | grep '\.csv$' | head -n1 || true)
-if [ -z "$BATCH" ]; then echo "No new batch in this commit, stopping."; exit 0; fi
+echo "== 0. Detect new batch"
+
+BATCHES=$(git diff --name-only --diff-filter=AM HEAD~1 HEAD -- data/ | grep -E '\.csv$' || true)
+
+if [[ -z "$BATCHES" ]]; then
+  echo "No new CSV batch in this commit. Nothing to do."
+  exit 0
+fi
+
+if [[ $(printf '%s\n' "$BATCHES" | wc -l) -ne 1 ]]; then
+  echo "Expected exactly one new CSV batch. Found multiple:"
+  echo "$BATCHES"
+  exit 1
+fi
+
+BATCH="$BATCHES"
 NAME=$(basename "$BATCH" .csv)
-echo "Batch: $BATCH"
-rm -rf work model
-mkdir -p work/batch work/ckpt work/out model
 
-echo "== 1. Upload batch as a new dataset version"
+echo "Batch: $BATCH"
+
+rm -rf work model
+mkdir -p work/batch work/kernel work/ckpt work/out model
+
+echo "== 1. Upload batch to Kaggle"
+
 cp "$BATCH" work/batch/
-echo "$BUILD_NUMBER" > "work/batch/run_$BUILD_NUMBER.txt"
-dataset_meta work/batch "$BATCH_DS" "$ID-batch"
-kaggle datasets version -p work/batch -m "build $BUILD_NUMBER $NAME"
+touch "work/batch/run_$BUILD_NUMBER.txt"
+
+dataset_meta work/batch "$BATCH_DS"
+
+kaggle datasets version \
+  -p work/batch \
+  -m "Build $BUILD_NUMBER: $NAME"
+
 READY=0
+
 for _ in $(seq 60); do
   sleep 10
-  S=$(kaggle datasets status "$BATCH_DS" 2>&1 || true)
-  F=$(kaggle datasets files "$BATCH_DS" 2>&1 || true)
-  echo "status: $S"
-  if [[ "${S,,}" == *ready* && "$F" == *"run_$BUILD_NUMBER.txt"* ]]; then READY=1; break; fi
-done
-[ "$READY" = 1 ] || { echo "Dataset never became ready"; exit 1; }
 
-echo "== 2. Start retraining on Kaggle (T4 x2)"
-mkdir -p work/kernel
+  STATUS=$(kaggle datasets status "$BATCH_DS" 2>&1 || true)
+  FILES=$(kaggle datasets files "$BATCH_DS" 2>&1 || true)
+
+  echo "Dataset status: $STATUS"
+
+  if [[ "${STATUS,,}" == *ready* ]] &&
+     [[ "$FILES" == *"run_$BUILD_NUMBER.txt"* ]]; then
+    READY=1
+    break
+  fi
+done
+
+if [[ "$READY" -ne 1 ]]; then
+  echo "Batch dataset did not become ready."
+  exit 1
+fi
+
+echo "== 2. Prepare and push Kaggle training kernel"
 
 cp kaggle/train.py work/kernel/train.py
 cp kaggle/kernel-metadata.json work/kernel/kernel-metadata.json
@@ -76,57 +130,194 @@ sed -i \
   -e "s/^BATCH_NAME = .*/BATCH_NAME = \"$NAME\"/" \
   work/kernel/train.py
 
-echo "Kernel files prepared:"
+echo "Kernel files:"
 ls -lh work/kernel/
-PUSH=$(kaggle kernels push -p work/kernel --accelerator NvidiaTeslaT4 -t 2400 2>&1) || { echo "$PUSH"; exit 1; }
-echo "$PUSH"
-[[ "${PUSH,,}" == *"successfully pushed"* && "${PUSH,,}" != *"not valid"* ]] || exit 1
 
-echo "== 3. Wait for Kaggle (40 min max)"
-sleep 60   # otherwise we may read the PREVIOUS run's status
+PUSH_OUTPUT=$(kaggle kernels push \
+  -p work/kernel \
+  --accelerator NvidiaTeslaT4 \
+  -t 2400 2>&1) || {
+    echo "$PUSH_OUTPUT"
+    exit 1
+  }
+
+echo "$PUSH_OUTPUT"
+
+echo "== 3. Wait for Kaggle training (maximum 40 minutes)"
+
+sleep 60
 DEADLINE=$(( $(date +%s) + 2400 ))
-FAILED='status "(kernelworkerstatus\.)?(error|cancel)'
-while true; do
-  S=$(kaggle kernels status "$KERNEL" 2>&1 || true)
-  echo "$S"
-  S=${S,,}
-  if [[ "$S" == *'kernelworkerstatus.complete'* || "$S" == *'status "complete"'* ]]; then break; fi
-  if [[ "$S" =~ $FAILED ]]; then
+TRAINING_COMPLETE=0
+
+while [[ "$(date +%s)" -lt "$DEADLINE" ]]; do
+  STATUS=$(kaggle kernels status "$KERNEL" 2>&1 || true)
+  echo "$STATUS"
+
+  LOWER_STATUS="${STATUS,,}"
+
+  if [[ "$LOWER_STATUS" == *"kernelworkerstatus.complete"* ]] ||
+     [[ "$LOWER_STATUS" == *'status "complete"'* ]]; then
+    TRAINING_COMPLETE=1
+    break
+  fi
+
+  if [[ "$LOWER_STATUS" == *"kernelworkerstatus.error"* ]] ||
+     [[ "$LOWER_STATUS" == *"kernelworkerstatus.cancel"* ]] ||
+     [[ "$LOWER_STATUS" == *'status "error"'* ]] ||
+     [[ "$LOWER_STATUS" == *'status "cancelled"'* ]]; then
+    echo "Kaggle training failed."
     kaggle kernels output "$KERNEL" -p work/out || true
-    tail -c 4000 work/out/*.log || true
     exit 1
   fi
-  (( $(date +%s) < DEADLINE )) || { echo "Timed out"; exit 1; }
+
   sleep 30
 done
 
-echo "== 4. Download results"
-kaggle kernels output "$KERNEL" -p work/out
-test -s work/out/model.pt
-[ "$(jq -r .run_id work/out/metrics.json)" = "$BUILD_NUMBER" ] || { echo "Stale output"; exit 1; }
-
-echo "== 5. Gate"
-NEW=$(jq -r .accuracy work/out/metrics.json)
-OLD=$(curl -sf --max-time 30 "$APP_URL/accuracy" | jq -r .accuracy) || OLD=0
-echo "new accuracy=$NEW  running accuracy=$OLD"
-
-if awk -v n="$NEW" -v o="$OLD" 'BEGIN { exit !(n + 0 > o + 0) }'; then
-  cp work/out/model.pt work/out/metrics.json work/ckpt/
-  cp work/out/model.pt work/out/metrics.json model/
-  dataset_meta work/ckpt "$CKPT_DS" "$ID-checkpoint"
-  kaggle datasets version -p work/ckpt -m "build $BUILD_NUMBER accuracy $NEW"
-
-  docker build -t "$IMAGE:latest" -t "$IMAGE:build-$BUILD_NUMBER" .
-  echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin
-  docker push "$IMAGE:build-$BUILD_NUMBER"
-  docker push "$IMAGE:latest"
-  docker rm -f food101 || true
-  docker run -d --name food101 --restart always -p 8000:8000 "$IMAGE:latest"
-
-  for _ in $(seq 30); do sleep 4; curl -sf "$APP_URL/accuracy" && break; done; echo
-  [ "$(curl -sf "$APP_URL/accuracy" | jq -r .model_version)" = "build-$BUILD_NUMBER" ]
-  docker image prune -f
-  echo "model deployed"
-else
-  echo "model rejected"
+if [[ "$TRAINING_COMPLETE" -ne 1 ]]; then
+  echo "Kaggle training timed out."
+  exit 1
 fi
+
+echo "== 4. Download and validate training results"
+
+kaggle kernels output "$KERNEL" -p work/out
+
+test -s work/out/model.pt
+test -s work/out/metrics.json
+
+RUN_ID=$(jq -r '.run_id' work/out/metrics.json)
+NEW=$(jq -er '.accuracy | numbers' work/out/metrics.json)
+
+if [[ "$RUN_ID" != "$BUILD_NUMBER" ]]; then
+  echo "Stale Kaggle output. Expected run $BUILD_NUMBER, got $RUN_ID."
+  exit 1
+fi
+
+echo "New model accuracy: $NEW"
+
+echo "== 5. Compare against currently running application"
+
+OLD_JSON=$(curl -sf --max-time 30 "$APP_URL/accuracy") || {
+  echo "Current application is unavailable. Cannot compare accuracy."
+  exit 1
+}
+
+OLD=$(jq -er '.accuracy | numbers' <<< "$OLD_JSON")
+
+echo "Current accuracy: $OLD"
+echo "New accuracy: $NEW"
+
+if ! awk -v n="$NEW" -v o="$OLD" 'BEGIN { exit !(n > o) }'; then
+  echo "model rejected"
+  exit 0
+fi
+
+echo "New model is better. Preparing deployment."
+
+echo "== 6. Build and push Docker images"
+
+cp work/out/model.pt model/
+cp work/out/metrics.json model/
+
+docker build \
+  -t "$IMAGE:latest" \
+  -t "$IMAGE:build-$BUILD_NUMBER" \
+  .
+
+echo "$DH_TOKEN" | docker login \
+  -u "$DH_USER" \
+  --password-stdin
+
+docker push "$IMAGE:build-$BUILD_NUMBER"
+docker push "$IMAGE:latest"
+
+echo "== 7. Deploy with rollback protection"
+
+docker inspect food101 >/dev/null 2>&1 || {
+  echo "Existing food101 container not found."
+  exit 1
+}
+
+BACKUP="food101-previous-$BUILD_NUMBER"
+
+docker rm -f "$BACKUP" >/dev/null 2>&1 || true
+
+docker stop food101
+docker rename food101 "$BACKUP"
+
+docker run -d \
+  --name food101 \
+  --restart always \
+  -p 8000:8000 \
+  "$IMAGE:build-$BUILD_NUMBER"
+
+HEALTHY=0
+
+for _ in $(seq 30); do
+  sleep 4
+
+  RESPONSE=$(curl -sf --max-time 10 "$APP_URL/accuracy" || true)
+
+  if [[ -n "$RESPONSE" ]]; then
+    VERSION=$(jq -r '.model_version // empty' <<< "$RESPONSE")
+
+    if [[ "$VERSION" == "build-$BUILD_NUMBER" ]]; then
+      HEALTHY=1
+      break
+    fi
+  fi
+done
+
+if [[ "$HEALTHY" -ne 1 ]]; then
+  echo "New deployment failed its health check."
+  exit 1
+fi
+
+echo "New application is healthy."
+
+echo "== 8. Upload the successfully deployed checkpoint"
+
+cp work/out/model.pt work/ckpt/
+cp work/out/metrics.json work/ckpt/
+touch "work/ckpt/run_$BUILD_NUMBER.txt"
+
+dataset_meta work/ckpt "$CKPT_DS"
+
+kaggle datasets version \
+  -p work/ckpt \
+  -m "Build $BUILD_NUMBER checkpoint, accuracy $NEW"
+
+CHECKPOINT_READY=0
+
+for _ in $(seq 60); do
+  sleep 10
+
+  STATUS=$(kaggle datasets status "$CKPT_DS" 2>&1 || true)
+  FILES=$(kaggle datasets files "$CKPT_DS" 2>&1 || true)
+
+  echo "Checkpoint status: $STATUS"
+
+  if [[ "${STATUS,,}" == *ready* ]] &&
+     [[ "$FILES" == *"run_$BUILD_NUMBER.txt"* ]]; then
+    CHECKPOINT_READY=1
+    break
+  fi
+done
+
+if [[ "$CHECKPOINT_READY" -ne 1 ]]; then
+  echo "Checkpoint upload failed verification."
+  exit 1
+fi
+
+echo "== 9. Finalize deployment"
+
+DEPLOYMENT_COMMITTED=1
+
+docker rm -f "$BACKUP"
+BACKUP=""
+
+docker image prune -f
+
+echo "model deployed"
+echo "Build: $BUILD_NUMBER"
+echo "Accuracy: $NEW"
