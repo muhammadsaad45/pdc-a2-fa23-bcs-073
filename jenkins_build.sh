@@ -66,8 +66,18 @@ done
 [ "$READY" = 1 ] || { echo "Dataset never became ready"; exit 1; }
 
 echo "== 2. Start retraining on Kaggle (T4 x2)"
-cp -r kaggle work/kernel
-sed -i "s/^RUN_ID = .*/RUN_ID = \"$BUILD_NUMBER\"/; s/^BATCH_NAME = .*/BATCH_NAME = \"$NAME\"/" work/kernel/train.py
+mkdir -p work/kernel
+
+cp kaggle/train.py work/kernel/train.py
+cp kaggle/kernel-metadata.json work/kernel/kernel-metadata.json
+
+sed -i \
+  -e "s/^RUN_ID = .*/RUN_ID = \"$BUILD_NUMBER\"/" \
+  -e "s/^BATCH_NAME = .*/BATCH_NAME = \"$NAME\"/" \
+  work/kernel/train.py
+
+echo "Kernel files prepared:"
+ls -lh work/kernel/
 PUSH=$(kaggle kernels push -p work/kernel --accelerator NvidiaTeslaT4 -t 2400 2>&1) || { echo "$PUSH"; exit 1; }
 echo "$PUSH"
 [[ "${PUSH,,}" == *"successfully pushed"* && "${PUSH,,}" != *"not valid"* ]] || exit 1
