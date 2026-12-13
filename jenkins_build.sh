@@ -16,21 +16,28 @@ dataset_meta() {
   local folder="$1"
   local dataset_id="$2"
   local title="$3"
+  local numeric_id
 
   case "$dataset_id" in
-    "$KUSER/$ID-checkpoint")
-      printf '{"id_no":14348583,"title":"%s","licenses":[{"name":"CC0-1.0"}]}\n' "$title" \
-        > "$folder/dataset-metadata.json"
-      ;;
     "$KUSER/$ID-batch")
-      echo "Batch dataset metadata needs its own existing dataset ID."
-      return 1
+      numeric_id=14348564
+      ;;
+    "$KUSER/$ID-checkpoint")
+      numeric_id=14348583
       ;;
     *)
       echo "Unknown dataset: $dataset_id"
       return 1
       ;;
   esac
+
+  cat > "$folder/dataset-metadata.json" <<EOF
+{
+  "id_no": $numeric_id,
+  "title": "$title",
+  "licenses": [{"name": "CC0-1.0"}]
+}
+EOF
 }
 
 echo "== 0. Find the new batch"
